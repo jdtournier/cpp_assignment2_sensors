@@ -1,10 +1,176 @@
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/jdtournier/cpp_assignment1_gait_analysis?quickstart=1)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/jdtournier/cpp_assignment2_infusion_pump/tree/main?quickstart=1)
+
+**TODO** Need to update based on https://gemini.google.com/share/ffe543ec2832
+
+# BEng Biomedical Engineering
+### Object-Oriented Programming (5CCYB041) &ndash; Assessment 2
 
 
-# Template codespace for use on KCL BEng C++ module
+## Objective
 
-- contains environment with Ubuntu 24.04 LTS, g++ with C++20.
-- provides [the `build` script](https://github.com/jdtournier/simple_build) as simple zero-config C++ build system. This is installed in `/usr/local/bin`.
-- provides `zip_all` script to find and zip up all C++ code files for submission of assignments (this means any file with suffix `.cpp`, `.cc`, `.h` or `.hpp`). This is also installed in `/usr/local/bin`.
-- provides the `termviz.h` header for simple plotting and image display in the terminal<br>
-  This is provided by [the terminal_graphics library](https://github.com/jdtournier/terminal_graphics/)). It relies on the sixel protocol, and requires the `terminal.integrated.enableImages` VSCode setting to be enabled (which is the case for this codespace). This is installed in `/usr/local/include`, which is already included in the compiler default search path.
+To demonstrate proficiency in C++ by developing a program to perform a defined computational task.
+
+
+# Assessment criteria
+
+Your submission will be marked according to the following criteria:
+
+**40%: Performance**
+- Does the program compile?
+- Does the program run successfully?
+- Is the output correct?
+- Does the program meet all requirements?
+- Is the code for each individual aspect of the task correct?
+- Are command-line arguments handled correctly?
+
+**30%: Design**
+- Is the code logically organised?
+- Does it use appropriate C++ features?
+- Does it make good use of control and data structures?
+- Does it make good use of functions?
+- Does it make good use of classes?
+- Does the code include error checking and appropriate handling?
+- Does it make good use of more advanced C++ features such as template programming or operator overloading, where appropriate?
+
+**30%: Maintainability**
+- Is the code easily understandable?
+- Is the code designed for modularity and re-use?
+- Is the code organised across multiple files?
+- Are classes, functions and variables given interpretable names?
+- Does the code follow established naming conventions?
+- Does the code include comments where appropriate?
+- Is code indentation correct throughout?
+
+
+
+
+---
+
+# Introduction
+
+An automated infusion pump is a medical device used to deliver precise amounts of fluids or medications into a patient’s circulatory system. Most clinical pumps are "smart pumps" equipped with *Dose Error Reduction Systems* (DERS). These systems act as a software safety net: they do not decide the dosage themselves but instead monitor the programmed infusion against a "drug library" of safety limits. If a clinician accidentally programs a dose that would result in a toxic concentration, the pump triggers an alarm and prevents administration. 
+
+Determining the concentration of the drug within the blood plasma depends on several factors:
+- how much drug is administered with each dose.
+- how often the drug is administered.
+- how much the drug spreads out throughout the body (the *volume of distribution*), which itself depends on:
+  - the patient's weight, body composition, and other health indicators.
+  - the properties of the drug itself: its lipophilicity (solubility in fatty tissues), molecular size, charge & polarity, etc. 
+- how fast the drug is removed from the body (the *clearance rate*).
+
+In addition, each drug will have its own toxicity threshold: if the concentration of the drug within the blood plasma exceeds the drug-specific threshold, the smart infusion pump should raise an alarm and prevent the administration of the treatment until the issue is resolved. 
+
+# Instructions
+
+Your task in this assignment is to write a C++ program to load the medication profile information, load the patient-specific information and their dosage plan, compute the concentration based on this information, and issue an alarm if the plan would result in the concentration exceeding the safety threshold for that drug at any point during the administration of the treatment.
+
+Your program should perform the following main steps:
+1. Load the medication profile information
+2. Load the patient information and dosage plan
+3. Compute the *volume of distribution*, based on the patient weight and a drug-specific *distribution coefficient*
+4. Estimate the concentration of the drug within the blood plasma after every administration (when the concentration is going to be highest)
+5. Check that the concentration of the drug remains below the toxicity threshold for that drug throughout the treatment plan
+6. If toxicity levels are exceeded, raise an alarm, providing details about the reason for the alarm
+7. If toxicity levels remain within safe limits, print out a message to that effect to terminal
+
+Optionally, your program should display a graphical representation of the treatment plan as shown in the image below (you can use the [terminal graphics library](https://github.com/jdtournier/cpp_course/wiki/(3B)-Multi-file-projects#the-terminal_graphics-library) to do this):
+
+![treatment plan](treatment_plan.png)
+
+# Program requirements
+
+> [!IMPORTANT]
+> It is not sufficient for your submission simply to address the requirements outlined below: you will be assessed primarily on the *quality* of the code produced.
+>
+> Extra credit will be given to solutions that make judicious and appropriate use of advanced C++ features to avoid code duplication, promote code re-use, enhance readability, reduce the maintenance burden, and improve the usability of the program from the user's perspective. This includes notably: error handling and reporting, functions and classes, operator overloading and template programming.
+
+## Command-line interface 
+
+Your program should accept at least 2 arguments: the filename containing the image and the filename to use for the output report.
+
+## Loading the input data 
+
+You are provided with two data files (`image1.txt`, `image2.txt`) containing synthetic images. The data in each file is formatted as illustrated below:
+```
+100 150
+100 101 109 102 …
+101 101 102 111 …
+…
+```
+
+In more detail:
+- The first line contains the two numbers representing the image’s width and height.
+- Subsequent lines contain the pixel values separated by whitespace, and arranged row-by-row.
+- Your program should be capable of loading any file provided in this format, regardless of the number of data rows.
+
+## Compute the image histogram 
+
+The histogram $h$ of an image represents the distribution of pixel intensities. 
+
+For an 8-bit grayscale image, intensity values range from 0 to 255 and for each intensity level $i$ in [0-255], $h(i)$ = number of pixels with intensity $i$.
+
+## Compute the threshold and the binary mask
+
+Your program should 
+- Identify the two highest peaks in the histogram
+  - this is defined as a value with a count larger than any of the counts within its 10 nearest neighbouring values (in other words, the value at $n$ is a peak if its count is larger than the counts for any value between $n-10$ to $n+10$).
+- Find the valley between the two peaks, i.e., the minimum value.
+- Using the computed threshold T, generate a binary mask of the image.
+
+For each pixel $I(i,j)$ in the input image, compute the corresponding output pixel $M(i,j)$ as follows:
+
+$$ M(i,j) = \begin{cases} 
+0 & \mbox{if } I(i,j) \leq T \\ 
+1 & \mbox{if } I(i,j) > T 
+\end{cases} $$
+
+## Segment the image 
+
+Compute the segmented image as $S = I \times M$, where $\times$ represents pixel-wise multiplication:
+
+$$ S(i,j) = I(i,j) \times M(i,j) $$
+
+or equivalently:
+
+$$ S(i,j) = \begin{cases} 
+I(i,j) & \mbox{if } M(i,j) = 1 \\
+0 & \mbox{if } M(i,j) = 0
+\end{cases} $$
+
+## Compute the metrics
+
+Compute the following metrics: 
+
+### The Total Cell Area A:
+
+$$ A = \sum_{i,j} M(i,j) $$
+
+### The Mean Intensity
+
+$$ \mu = \frac{1}{A} \sum_{i,j \in M} S(i,j) $$
+
+Where $i,j \in M$ refers to positions $(i,j)$ where $M(i,j) = 1$.
+ 
+### The variance
+
+$$ \sigma^2 = \frac{1}{A}  \sum_{i,j \in M} \left( S(i,j) - \mu \right)^2 $$
+ 
+
+## Writing the result to file
+
+Your program should write its final report to the text file specified as the second command-line argument. This should include:
+- The value of  the computed threshold.
+- The Total Cell Area, computed as the number of pixels of the segmented cell .
+- The Mean Intensity and the variance of the segmented cell.
+
+An example report is shown below:
+```
+Optimal Threshold Calculated: 114
+Total Cell Area: 450 pixels 
+Mean Intensity: 184.2 
+Variance: 45.6
+```
+Your program should save both the binary mask and the segmented image to text files.
+
+Assuming `filename.txt` is the name of the input image file, then the segmented image should be saved as: `filename_seg.txt`, and the binary mask should be saved as `filename_mask.txt`. The output format should follow the same format as the input image.
+
